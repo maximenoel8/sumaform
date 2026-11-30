@@ -396,6 +396,11 @@ repos:
   - {name: beta_tools_update_repo, host: ibs, path: "SUSE/Updates/MultiLinuxManagerTools-Beta/{mlm_tools}/{arch}/update/", gpgcheck: 0, applies: {<<: *mlm, tags: [mlm, beta], requires: [mlm_tools, mlm_beta]}}
   - {name: tools_additional_repo, host: "{mlm_devel_host}", path: "{mlm_devel_stable}", priority: 98, gpgcheck: 0, applies: {<<: *mlm, tags: [mlm, nightly], requires: [mlm_devel_stable]}}
   - {name: tools_additional_repo, host: "{mlm_devel_host}", path: "{mlm_devel_head}", priority: 98, gpgcheck: 0, applies: {<<: *mlm, tags: [mlm, head-exact], requires: [mlm_devel_head]}}
+  # Salt's first boot adds the devel tools repo on every host, installs venv-salt-minion and removes all repos again.
+  # Server, proxy and controller get no client tools repo afterwards, so these two exist only for the base role's
+  # install of the Salt minion package, which deletes them right after (base/tasks/configure.yml).
+  - {name: salt_bundle_repo, host: "{mlm_devel_host}", path: "{mlm_devel_stable}", priority: 98, gpgcheck: 0, applies: {<<: *mlm, roles_none: [], roles_any: *infra_roles, not_transactional: true, tags: [mlm, nightly], requires: [mlm_devel_stable]}}
+  - {name: salt_bundle_repo, host: "{mlm_devel_host}", path: "{mlm_devel_head}", priority: 98, gpgcheck: 0, applies: {<<: *mlm, roles_none: [], roles_any: *infra_roles, not_transactional: true, tags: [mlm, head-exact], requires: [mlm_devel_head]}}
   # ---- MLM client tools: deb ----
   - name: tools_update_repo
     host: ibs

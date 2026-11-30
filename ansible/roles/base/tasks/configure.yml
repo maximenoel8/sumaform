@@ -14,6 +14,16 @@
     install_packages: ["{{ 'venv-salt-minion' if install_salt_bundle | default(true) | bool else 'salt-minion' }}"]
   when: not (is_transactional | bool) and 'minion' not in roles
 
+# Salt's first boot removes the repo that carried the package; infra hosts end with no client tools repo.
+# ponytail: the repos role writes it again on every run, so a second apply reports two changed tasks on those hosts.
+- name: Remove the repository used only to install the Salt minion package
+  ansible.builtin.file:
+    path: "{{ repos_plan_result.repo_dir }}/{{ item.name }}.repo"
+    state: absent
+  loop: "{{ repos_plan_result.repos | selectattr('name', 'equalto', 'salt_bundle_repo') | list }}"
+  loop_control: {label: "{{ item.name }}"}
+  when: repos_plan_result is defined and not (is_transactional | bool)
+
 - name: Avahi (use_avahi)
   ansible.builtin.include_tasks: avahi.yml
 

@@ -164,3 +164,9 @@ def test_adding_a_version_is_data_only():
     cat["os"]["sles"]["versions"]["15.8"] = copy.deepcopy(cat["os"]["sles"]["versions"]["15.7"])
     p = plan(cat, facts("SLES", "15.8"), MINION)
     assert "os_pool_repo" in names(p)
+
+
+def test_salt_bundle_repo_only_on_infra_hosts():
+    infra = plan(CATALOG, facts("openSUSE Leap", "16.0"), {"roles": ["controller"], "product_version": "5.1-nightly"})
+    assert "salt_bundle_repo" in names(infra) and "tools_additional_repo" not in names(infra)
+    assert "salt_bundle_repo" not in names(plan(CATALOG, facts("openSUSE Leap", "16.0"), {**MINION, "roles": ["minion"]}))
