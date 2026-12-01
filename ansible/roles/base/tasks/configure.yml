@@ -24,6 +24,26 @@
   loop_control: {label: "{{ item.name }}"}
   when: repos_plan_result is defined and not (is_transactional | bool)
 
+# salt/post_provisioning_cleanup.sh: with the Salt bundle, the classic Salt packages of the image go (venv-salt-minion
+# stays). Salt ignores a failed removal, so the module's result is not checked either.
+- name: Remove the classic Salt packages when the Salt bundle is used
+  ansible.builtin.package:
+    name: "{{ ['salt', 'salt-minion', 'python3-salt', 'python2-salt'] if ansible_facts.os_family == 'RedHat' else ['salt-minion'] }}"
+    state: absent
+  when:
+    - install_salt_bundle | default(true) | bool
+    - not (is_transactional | bool)
+    - ansible_facts.os_family in ['Suse', 'RedHat']
+  failed_when: false
+
+- name: Remove the classic Salt packages on Debian-like hosts
+  ansible.builtin.apt:
+    name: salt-common
+    state: absent
+    purge: true
+  when: install_salt_bundle | default(true) | bool and ansible_facts.os_family == 'Debian'
+  failed_when: false
+
 - name: Avahi (use_avahi)
   ansible.builtin.include_tasks: avahi.yml
 

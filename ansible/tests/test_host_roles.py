@@ -315,3 +315,11 @@ def test_hosts_without_the_minion_role_still_get_the_salt_minion_package():
     assert "venv-salt-minion" in t and "'minion' not in roles" in t
     fw = next(l for l in t.splitlines() if "SuSEfirewall2" in l and "loop:" in l)
     assert "ufw" not in fw.split("#")[0]
+
+
+def test_base_ports_salt_post_provisioning_cleanup():
+    t = (A / "roles" / "base" / "tasks" / "configure.yml").read_text()
+    s = (ROOT / "salt" / "post_provisioning_cleanup.sh").read_text()
+    assert "remove salt-minion" in s and "purge salt-common" in s
+    for pkg in ("salt-minion", "python3-salt", "python2-salt", "salt-common"):
+        assert pkg in t
