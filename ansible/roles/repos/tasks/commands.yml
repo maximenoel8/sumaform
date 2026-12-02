@@ -5,7 +5,8 @@
     cmd: "{% if item.unless %}if {{ item.unless }}; then exit 99; fi; {% endif %}{{ item.cmd }}"
     creates: "{{ item.creates | default(omit, true) }}"
   register: _repos_cmd
-  changed_when: _repos_cmd.rc == 0 and not item.readonly
+  # a command skipped because its `creates` file exists also ends with rc 0: that is not a change
+  changed_when: _repos_cmd.rc == 0 and not item.readonly and not (_repos_cmd.stdout | default('') | string).startswith('skipped, since ')
   failed_when: _repos_cmd.rc not in [0, 99]
   retries: "{{ item.retries }}"
   delay: "{{ item.delay }}"

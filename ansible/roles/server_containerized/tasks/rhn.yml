@@ -26,8 +26,10 @@
     cmd: |
       PRODUCT_VERSION=$(mgrctl exec "cat /etc/susemanager-release | awk -F'[()]' '{print \$2}'")
       FULL_VERSION="${PRODUCT_VERSION}.$(date +%Y%m%d)"
+      if mgrctl exec "grep -qx \"web.version = ${FULL_VERSION}\" /etc/rhn/rhn.conf"; then echo UNCHANGED; exit 0; fi
       mgrctl exec "grep -q \"web.version\" /etc/rhn/rhn.conf && sed -i \"s/web.version.*/web.version = ${FULL_VERSION}/\" /etc/rhn/rhn.conf || echo \"web.version = ${FULL_VERSION}\" >> /etc/rhn/rhn.conf"
-  changed_when: true
+  register: _web_version
+  changed_when: "'UNCHANGED' not in _web_version.stdout"
   when: "'nightly' in (product_version | default('', true))"
 
 - name: Make sure rhn.conf exists

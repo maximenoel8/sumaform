@@ -328,3 +328,10 @@ def test_base_ports_salt_post_provisioning_cleanup():
 def test_run_host_keeps_a_copy_of_the_ansible_output():
     t = (A / "run_host.sh").read_text()
     assert "pipefail" in t and "tee" in t and "ansible-logs" in t
+
+
+def test_second_apply_noise_is_not_reported_as_change():
+    r = A / "roles"
+    assert "skipped, since" in (r / "repos" / "tasks" / "commands.yml").read_text()
+    assert "changed_when: false  # a scratch dir" in (r / "server_containerized" / "tasks" / "rhn_conf.yml").read_text()
+    assert "UNCHANGED" in (r / "server_containerized" / "tasks" / "rhn.yml").read_text()

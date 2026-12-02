@@ -5,6 +5,7 @@
   ansible.builtin.tempfile:
     state: directory
   register: _rc_tmp
+  changed_when: false  # a scratch dir is not a change of the host
 
 - name: Copy rhn.conf out of the container
   ansible.builtin.command: "mgrctl cp server:/etc/rhn/rhn.conf {{ _rc_tmp.path }}/rhn.conf"
