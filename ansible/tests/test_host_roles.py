@@ -342,3 +342,9 @@ def test_server_restarts_only_when_a_config_changed():
     ld, ts = (d / "large_deployment.yml").read_text(), (d / "testsuite.yml").read_text()
     assert "_ld_rhn_changed" in ld and "_tomcat_tune is changed" in ld and "_pg_tune is changed" in ld
     assert "when: _cobbler is changed" in ts and "changed_when: true" not in ld
+
+
+def test_second_apply_leaves_the_salt_package_repo_and_static_units_alone():
+    m = (A / "roles" / "repos" / "tasks" / "main.yml").read_text()
+    assert "rpm -q" in m and "rejectattr('name', 'equalto', 'salt_bundle_repo')" in m
+    assert "item.endswith('.timer')" in m

@@ -11,6 +11,21 @@
     repos_plan_result: "{{ repos_catalog | repos_plan(ansible_facts, hostvars[inventory_hostname]) }}"
   no_log: true   # SCC registration commands carry the registration code
 
+# The repository that only carries the Salt minion package is not needed (and is not written and removed again on
+# every run) once the package is there.
+- name: Is the Salt minion package already installed
+  ansible.builtin.command: "rpm -q {{ 'venv-salt-minion' if install_salt_bundle | default(true) | bool else 'salt-minion' }}"
+  register: _salt_pkg_present
+  changed_when: false
+  failed_when: false
+  when: repos_plan_result.repos | selectattr('name', 'equalto', 'salt_bundle_repo') | list | length > 0
+
+- name: Drop the Salt minion package repository from the plan
+  ansible.builtin.set_fact:
+    repos_plan_result: "{{ repos_plan_result | combine({'repos': repos_plan_result.repos | rejectattr('name', 'equalto', 'salt_bundle_repo') | list}) }}"
+  no_log: true
+  when: _salt_pkg_present is not skipped and _salt_pkg_present.rc == 0
+
 - name: Directories of the config files (e.g. /etc/zypp/zypp.conf.d does not exist on a fresh image)
   ansible.builtin.file:
     path: "{{ item }}"
@@ -33,11 +48,13 @@
   loop: "{{ repos_plan_result.files | selectattr('state', 'equalto', 'absent') | list }}"
   loop_control: {label: "{{ item.path }}"}
 
+# A static unit (apt-daily.service) cannot be enabled or disabled; asking for enabled=false reports a change on every
+# run, so `enabled` is only set on timers.
 - name: Services that must stay stopped
   ansible.builtin.service:
     name: "{{ item }}"
     state: stopped
-    enabled: false
+    enabled: "{{ false if item.endswith('.timer') else omit }}"
   loop: "{{ repos_plan_result.services_stopped }}"
 
 - name: Commands before repositories
