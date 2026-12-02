@@ -348,3 +348,8 @@ def test_second_apply_leaves_the_salt_package_repo_and_static_units_alone():
     m = (A / "roles" / "repos" / "tasks" / "main.yml").read_text()
     assert "rpm -q" in m and "rejectattr('name', 'equalto', 'salt_bundle_repo')" in m
     assert "item.endswith('.timer')" in m
+
+
+def test_ruby_links_are_made_again_after_the_gems():
+    t = (A / "roles" / "controller_testsuite" / "tasks" / "configure.yml").read_text()
+    assert "tasks_from: configure" in t and "_bundle is changed" in t

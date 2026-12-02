@@ -30,6 +30,14 @@
   register: _bundle
   changed_when: "'Installing' in _bundle.stdout"
 
+# Installing the rake gem writes its own /usr/bin/rake and replaces the link controller_ruby made. Point it back, so a
+# second apply finds the link in place.
+- name: Link ruby tools to ruby 3.4 again after the gems
+  ansible.builtin.include_role:
+    name: controller_ruby
+    tasks_from: configure
+  when: _bundle is changed
+
 # https://github.com/WasiqB/multiple-cucumber-html-reporter (replaces cucumber-html-reporter)
 - name: Install the cucumber HTML reporter
   ansible.builtin.command:
