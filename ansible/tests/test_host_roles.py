@@ -323,3 +323,8 @@ def test_base_ports_salt_post_provisioning_cleanup():
     assert "remove salt-minion" in s and "purge salt-common" in s
     for pkg in ("salt-minion", "python3-salt", "python2-salt", "salt-common"):
         assert pkg in t
+
+
+def test_run_host_keeps_a_copy_of_the_ansible_output():
+    t = (A / "run_host.sh").read_text()
+    assert "pipefail" in t and "tee" in t and "ansible-logs" in t

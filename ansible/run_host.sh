@@ -28,4 +28,10 @@ python3 "$here/inventory.py" "$work/hosts.json" "$work/inv"
 
 name=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["name"])' "$work/hosts.json")
 # one combined run: the host roles of the host are composed by site.yml (one reboot per phase boundary)
-ansible-playbook -i "$work/inv/hosts.yml" --limit "$name" "$here/playbooks/site.yml"
+# Terraform hides the output of a local-exec that carries a sensitive value, so a copy goes to a file next to the keys:
+# <deployment dir>/ansible-logs/<host>-<time>.log (PLAY RECAP and changed tasks, for the second-apply check). Secret
+# tasks are no_log, so no secret reaches the file. ponytail: no rotation, the deployment dir is per build.
+logdir="${SUMAFORM_LOG_DIR:-$(dirname "$SUMAFORM_KEY_DIR")/ansible-logs}"
+mkdir -p "$logdir"
+set -o pipefail
+ansible-playbook -i "$work/inv/hosts.yml" --limit "$name" "$here/playbooks/site.yml" 2>&1 | tee "$logdir/$name-$(date +%Y%m%dT%H%M%S).log"
