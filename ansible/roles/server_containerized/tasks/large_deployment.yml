@@ -7,6 +7,10 @@
   vars:
     rhn_conf_entries: {hibernate.c3p0.max_size: 100, taskomatic.minion_action_executor.parallel_threads: 3}
 
+- name: Remember whether rhn.conf changed (the server restart at the end depends on it)
+  ansible.builtin.set_fact:
+    _ld_rhn_changed: "{{ rhn_conf_changed | default(false) | bool }}"
+
 - name: Tomcat tuning stylesheet
   ansible.builtin.copy:
     src: large_deployment_tune_tomcat.xslt
@@ -20,6 +24,7 @@
       mgrctl cp /tmp/large_deployment_tune_tomcat.xslt server:/tmp/large_deployment_tune_tomcat.xslt
       mgrctl exec 'xsltproc /tmp/large_deployment_tune_tomcat.xslt /etc/tomcat/server.xml > /tmp/tomcat_server.xml && cp /tmp/tomcat_server.xml /etc/tomcat/server.xml'
   when: _tomcat_xslt.changed
+  register: _tomcat_tune
 
 - name: Raise sshd MaxStartups
   ansible.builtin.copy:
@@ -37,10 +42,18 @@
   when: _sshd_maxstartups.changed
 
 - name: Raise PostgreSQL connections and work memory
-  ansible.builtin.command: "podman exec uyuni-db sed -i \"s/{{ item.key }} = .*/{{ item.key }} = {{ item.value }}/\" /var/lib/pgsql/data/postgresql.conf"
-  changed_when: false  # ponytail: sed rewrite, not checked for change
+  ansible.builtin.shell:
+    cmd: |
+      f=/var/lib/pgsql/data/postgresql.conf
+      if podman exec uyuni-db grep -qx "{{ item.key }} = {{ item.value }}" $f; then echo UNCHANGED; exit 0; fi
+      podman exec uyuni-db sed -i "s/{{ item.key }} = .*/{{ item.key }} = {{ item.value }}/" $f
+  register: _pg_tune
+  changed_when: "'UNCHANGED' not in _pg_tune.stdout"
   loop: "{{ {'max_connections': 400, 'work_mem': '20MB'} | dict2items }}"
 
+# Salt restarts through the mgr-service stop and start of the state run; here only what needs it: a changed rhn.conf,
+# the tomcat server.xml or the PostgreSQL settings. ponytail: the sed in testsuite.yml and the xslt are the only other
+# writers; if one more config writer is added to this file it must be listed here.
 - name: Restart the whole server
   ansible.builtin.command: mgradm restart
-  changed_when: true
+  when: _ld_rhn_changed | bool or _tomcat_tune is changed or _pg_tune is changed

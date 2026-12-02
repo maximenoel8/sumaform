@@ -20,10 +20,13 @@
   when: _deb_repo.rc != 0
 
 - name: Let cobbler be driven from remote machines
-  ansible.builtin.command: >-
-    mgrctl exec 'sed -i "s/redhat_management_permissive: false/redhat_management_permissive: true/" /etc/cobbler/settings.yaml'
+  ansible.builtin.shell:
+    cmd: |
+      f=/etc/cobbler/settings.yaml
+      if mgrctl exec "grep -q 'redhat_management_permissive: true' $f"; then echo UNCHANGED; exit 0; fi
+      mgrctl exec "sed -i 's/redhat_management_permissive: false/redhat_management_permissive: true/' $f"
   register: _cobbler
-  changed_when: false  # ponytail: sed, no change detection; cobbler restarts every run
+  changed_when: "'UNCHANGED' not in _cobbler.stdout"
 
 - name: Restart cobbler
   ansible.builtin.command: mgrctl exec systemctl restart cobblerd
@@ -31,6 +34,7 @@
   retries: 10
   delay: 10
   until: _cobbler_restart.rc == 0
+  when: _cobbler is changed
 
 - name: Wait for the server API (mgrctl gpg needs it)
   ansible.builtin.uri:

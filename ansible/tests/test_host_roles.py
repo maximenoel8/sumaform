@@ -335,3 +335,10 @@ def test_second_apply_noise_is_not_reported_as_change():
     assert "skipped, since" in (r / "repos" / "tasks" / "commands.yml").read_text()
     assert "changed_when: false  # a scratch dir" in (r / "server_containerized" / "tasks" / "rhn_conf.yml").read_text()
     assert "UNCHANGED" in (r / "server_containerized" / "tasks" / "rhn.yml").read_text()
+
+
+def test_server_restarts_only_when_a_config_changed():
+    d = (A / "roles" / "server_containerized" / "tasks")
+    ld, ts = (d / "large_deployment.yml").read_text(), (d / "testsuite.yml").read_text()
+    assert "_ld_rhn_changed" in ld and "_tomcat_tune is changed" in ld and "_pg_tune is changed" in ld
+    assert "when: _cobbler is changed" in ts and "changed_when: true" not in ld
